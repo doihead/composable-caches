@@ -62,6 +62,7 @@ class WithInclusiveCache(
   writeBytes: Int = 8,
   level: Int = 2,
   initialWaysEnabled: Int = -1,
+  useCork: Boolean = true,
 ) extends Config((site, here, up) => {
   case InclusiveCacheKey => InclusiveCacheParams(
       sets = (capacityKB * 1024)/(site(CacheBlockBytes) * nWays * up(SubsystemBankedCoherenceKey, site).nBanks),
@@ -128,8 +129,8 @@ class WithInclusiveCache(
     val filter = LazyModule(new TLFilter(cfilter = skipMMIO))
     val l2_inner_buffer = bufInnerExterior()
     val l2_outer_buffer = bufOuterExterior()
-    val cork = LazyModule(new TLCacheCork)
-    val lastLevelNode = cork.node
+    val cork = Option.when(useCork)(LazyModule(new TLCacheCork))
+    val lastLevelNode = if (useCork) cork.get.node else new TLIdentityNode
 
     l2_inner_buffer.suggestName("InclusiveCache_inner_TLBuffer")
     l2_outer_buffer.suggestName("InclusiveCache_outer_TLBuffer")
@@ -257,7 +258,6 @@ class WithClusterInclusiveCache(
 
     val l2_inner_buffer = bufInnerExterior()
     val l2_outer_buffer = bufOuterExterior()
-    // val cork = LazyModule(new TLCacheCork)
     val lastLevelNode = managerXbar
 
     managerXbar :*= unfilter.node
