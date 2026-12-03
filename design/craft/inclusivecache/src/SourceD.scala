@@ -225,7 +225,7 @@ class SourceD(params: InclusiveCacheParameters) extends Module
   d.bits.source  := s3_req.source
   d.bits.sink    := s3_req.sink
   d.bits.denied  := s3_req.bad
-  d.bits.data    := s3_rdata
+  d.bits.data    := Mux(s3_req.bad, 0.U, s3_rdata)
   d.bits.corrupt := s3_req.bad && d.bits.opcode(0)
 
   queue.io.deq.ready := s3_valid && s4_ready && s3_need_r

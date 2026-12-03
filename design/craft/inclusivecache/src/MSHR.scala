@@ -44,6 +44,7 @@ class MSHRStatus(params: InclusiveCacheParameters) extends InclusiveCacheBundle(
   val set = UInt(params.setBits.W)
   val tag = UInt(params.tagBits.W)
   val way = UInt(params.wayBits.W)
+  val wbC = Bool()
   val blockA = Bool()
   val blockB = Bool()
   val nestB  = Bool()
@@ -165,6 +166,7 @@ class MSHR(params: InclusiveCacheParameters) extends Module
   io.status.valid := request_valid
   io.status.bits.set    := request.set
   io.status.bits.tag    := request.tag
+  io.status.bits.wbC    := meta.hit || request.prio(0) || request.prio(1)
   io.status.bits.way    := meta.way
   io.status.bits.blockB := !meta_valid || ((!w_releaseack || !w_rprobeacklast || !w_pprobeacklast) && !w_grantfirst)
   io.status.bits.nestB  := meta_valid && w_releaseack && w_rprobeacklast && w_pprobeacklast && !w_grantfirst
@@ -333,7 +335,7 @@ class MSHR(params: InclusiveCacheParameters) extends Module
                                          NtoT -> NtoT)))
   io.schedule.bits.d.bits.sink    := 0.U
   io.schedule.bits.d.bits.way     := meta.way
-  io.schedule.bits.d.bits.bad     := bad_grant || (meta.is_spad && !meta.hit)
+  io.schedule.bits.d.bits.bad     := bad_grant || (meta.is_spad && !meta.hit && request.prio(0))
   io.schedule.bits.e.bits.sink    := sink
   io.schedule.bits.x.bits.fail    := false.B
   io.schedule.bits.dir.bits.set   := request.set
@@ -615,6 +617,8 @@ class MSHR(params: InclusiveCacheParameters) extends Module
         when (isToN(new_request.param) && (new_meta.clients & new_clientBit) =/= 0.U) {
           s_writeback := false.B
         }
+      } .elsewhen (!new_meta.hit && new_meta.is_spad) {
+        s_execute := false.B
       }
       assert (new_meta.hit || new_meta.is_spad)
     }

@@ -325,6 +325,11 @@ class InclusiveCacheBankScheduler(params: InclusiveCacheParameters) extends Modu
       bc_mshr.io.status.bits.way,
       Mux1H(abc_mshrs.map(m => m.io.status.valid && m.io.status.bits.set === sinkC.io.set),
             abc_mshrs.map(_.io.status.bits.way)))
+  sinkC.io.wb  :=
+    Mux(bc_mshr.io.status.valid && bc_mshr.io.status.bits.set === sinkC.io.set,
+      bc_mshr.io.status.bits.wbC,
+      Mux1H(abc_mshrs.map(m => m.io.status.valid && m.io.status.bits.set === sinkC.io.set),
+            abc_mshrs.map(_.io.status.bits.wbC)))
   sinkD.io.way := VecInit(mshrs.map(_.io.status.bits.way))(sinkD.io.source)
   sinkD.io.set := VecInit(mshrs.map(_.io.status.bits.set))(sinkD.io.source)
 

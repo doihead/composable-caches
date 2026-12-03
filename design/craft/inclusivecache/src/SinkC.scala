@@ -47,6 +47,7 @@ class SinkC(params: InclusiveCacheParameters) extends Module
     // Find 'way' via MSHR CAM lookup
     val set = UInt(params.setBits.W)
     val way = Flipped(UInt(params.wayBits.W))
+    val wb  = Flipped(Bool())
     // ProbeAck write-back
     val bs_adr = Decoupled(new BankedStoreInnerAddress(params))
     val bs_dat = new BankedStoreInnerPoison(params)
@@ -97,7 +98,7 @@ class SinkC(params: InclusiveCacheParameters) extends Module
     io.bs_adr <> Queue(bs_adr, 1, pipe=true)
     io.bs_dat.data   := RegEnable(c.bits.data,    bs_adr.fire)
     bs_adr.valid     := resp && (!first || (c.valid && hasData))
-    bs_adr.bits.noop := !c.valid
+    bs_adr.bits.noop := !io.wb || !c.valid
     bs_adr.bits.way  := io.way
     bs_adr.bits.set  := io.set
     bs_adr.bits.beat := Mux(c.valid, beat, RegEnable(beat + bs_adr.ready.asUInt, c.valid))
