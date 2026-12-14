@@ -232,7 +232,10 @@ class MSHR(params: InclusiveCacheParameters) extends Module
   } .elsewhen (request.prio(1) && (!params.lastLevel.B)) { // probe
     when (meta.hit) {
       final_meta_writeback.dirty   := false.B
-      final_meta_writeback.state   := Mux(request.param === toN, INVALID, BRANCH)
+      // toN -> INVALID, toB -> BRANCH, toT -> keep current permissions (cap does not shrink us)
+      final_meta_writeback.state   := MuxLookup(request.param, meta.state)(Seq(
+                                        toN -> INVALID,
+                                        toB -> BRANCH))
       final_meta_writeback.clients := meta.clients & ~probes_toN
       final_meta_writeback.hit     := request.param =/= toN
     }
