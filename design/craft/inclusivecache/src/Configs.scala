@@ -44,7 +44,9 @@ case class InclusiveCacheParams(
   bufInnerInterior: InclusiveCachePortParameters = InclusiveCachePortParameters.fullC,
   bufInnerExterior: InclusiveCachePortParameters = InclusiveCachePortParameters.flowAD,
   bufOuterInterior: InclusiveCachePortParameters = InclusiveCachePortParameters.full,
-  bufOuterExterior: InclusiveCachePortParameters = InclusiveCachePortParameters.none)
+  bufOuterExterior: InclusiveCachePortParameters = InclusiveCachePortParameters.none,
+  // Cache level reported in the device tree / error messages. None = use the fragment's default.
+  level: Option[Int] = None)
 
 case object InclusiveCacheKey extends Field[InclusiveCacheParams]
 case class ClusterInclusiveCacheKey(clusterId: Int) extends Field[InclusiveCacheParams]
@@ -89,7 +91,8 @@ class WithInclusiveCache(
       bufInnerInterior,
       bufInnerExterior,
       bufOuterInterior,
-      bufOuterExterior) = p(InclusiveCacheKey)
+      bufOuterExterior,
+      levelOverride) = p(InclusiveCacheKey)
 
     val l2Ctrl = ctrlAddr.map { addr =>
       InclusiveCacheControlParameters(
@@ -99,7 +102,7 @@ class WithInclusiveCache(
     }
     val l2 = LazyModule(new InclusiveCache(
       CacheParameters(
-        level = level,
+        level = levelOverride.getOrElse(level),
         ways = ways,
         sets = sets,
         blockBytes = sbus.blockBytes,
@@ -198,7 +201,8 @@ class WithClusterInclusiveCache(
       bufInnerInterior,
       bufInnerExterior,
       bufOuterInterior,
-      bufOuterExterior) = p(ClusterInclusiveCacheKey(`clusterId`))
+      bufOuterExterior,
+      levelOverride) = p(ClusterInclusiveCacheKey(`clusterId`))
 
     val l2Ctrl = ctrlAddr.map { addr =>
       InclusiveCacheControlParameters(
@@ -208,7 +212,7 @@ class WithClusterInclusiveCache(
     }
     val l2 = LazyModule(new InclusiveCache(
       CacheParameters(
-        level = level,
+        level = levelOverride.getOrElse(level),
         ways = ways,
         sets = sets,
         blockBytes = sbus.blockBytes,
@@ -284,4 +288,16 @@ class WithClusterInclusiveCache(
     ElaborationArtefacts.add("l2.json", l2.module.json)
     (clientXbar, lastLevelNode, None)
   })
+})
+
+/** Override the reported level of the system (subsystem-level) InclusiveCache.
+  * Use WithInclusiveCacheLevel(3) when clusters have their own InclusiveCache (L2),
+  * so the system cache is reported as the L3/LLC. */
+class WithInclusiveCacheLevel(level: Int) extends Config((site, here, up) => {
+  case InclusiveCacheKey => up(InclusiveCacheKey, site).copy(level = Some(level))
+})
+
+/** Override the reported level of a cluster's InclusiveCache. */
+class WithClusterInclusiveCacheLevel(clusterId: Int, level: Int) extends Config((site, here, up) => {
+  case ClusterInclusiveCacheKey(`clusterId`) => up(ClusterInclusiveCacheKey(`clusterId`), site).copy(level = Some(level))
 })

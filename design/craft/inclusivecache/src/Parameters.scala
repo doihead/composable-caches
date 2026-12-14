@@ -155,7 +155,14 @@ case class InclusiveCacheParameters(
   val firstLevel = !inner.client.clients.exists(_.supports.probe)
   // If we are the last level cache, we do not need to support outer-B
   val lastLevel = !outer.manager.managers.exists(_.regionType > RegionType.UNCACHED)
-  // require (lastLevel)
+  // A non-last-level cache (e.g. a cluster L2 below a system LLC) must be able to receive
+  // probes from its outer manager on channel B and answer them on channel C.
+  if (!lastLevel) {
+    require (outer.bundle.hasBCE,
+      s"InclusiveCache L${cache.level} is not the last level, so its outer port must carry TL-C (B/C/E) channels")
+    require (outer.client.clients.forall(_.supports.probe),
+      s"InclusiveCache L${cache.level} is not the last level, so it must advertise probe support to its outer manager")
+  }
 
   // Provision enough resources to achieve full throughput with missing single-beat accesses
   val mshrs = InclusiveCacheParameters.all_mshrs(cache, micro)

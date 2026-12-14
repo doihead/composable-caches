@@ -9,11 +9,12 @@ class SinkB(params: InclusiveCacheParameters) extends Module
 {
   val io = IO(new Bundle {
     val req = Decoupled(new FullRequest(params))
-    val b = Flipped(Decoupled(new TLBundleB(params.inner.bundle)))
+    // Probes arrive on the OUTER port (from the next-level coherence manager)
+    val b = Flipped(Decoupled(new TLBundleB(params.outer.bundle)))
   })
 
   // No restrictions on the type of buffer
-  val b = params.micro.innerBuf.b(io.b)
+  val b = params.micro.outerBuf.b(io.b)
 
   b.ready := io.req.ready
   io.req.valid := b.valid
@@ -26,7 +27,9 @@ class SinkB(params: InclusiveCacheParameters) extends Module
   io.req.bits.opcode             := b.bits.opcode
   io.req.bits.param              := b.bits.param
   io.req.bits.size               := b.bits.size
-  io.req.bits.source             := b.bits.source
+  // B.source names us (the probed client) at the outer manager; it is not an inner source id.
+  // ProbeAcks are sent with source 0 (see MSHR), so the field is unused for probes.
+  io.req.bits.source             := 0.U
   io.req.bits.offset             := offset
   io.req.bits.set                := set
   io.req.bits.tag                := tag
